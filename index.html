@@ -1,0 +1,616 @@
+
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>حسابات السوبر ماركت - يوم / أسبوع / شهر</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --card-2: #162033;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #22c55e;
+      --edit: #38bdf8;
+      --exp: #f59e0b;
+      --sal: #c084fc;
+      --danger: #ef4444;
+      --border: #334155;
+    }
+    * { box-sizing: border-box; font-family: "Segoe UI", Tahoma, sans-serif; }
+    body { margin: 0; background: var(--bg); color: var(--text); padding: 16px; }
+
+    /* شاشة الدخول */
+    .splash-screen {
+      position: fixed;
+      inset: 0;
+      background: radial-gradient(circle, #1e293b 0%, #090e1a 100%);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 9999;
+      transition: opacity 0.4s ease, visibility 0.4s ease;
+      cursor: pointer;
+    }
+    .splash-screen.hide {
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+    }
+    .splash-box {
+      background: rgba(15, 23, 42, 0.85);
+      border: 1.5px solid rgba(56, 189, 248, 0.45);
+      border-radius: 20px;
+      padding: 28px 36px;
+      text-align: center;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.6);
+    }
+    .splash-handle {
+      direction: ltr;
+      unicode-bidi: isolate;
+      font-family: "Consolas", "Courier New", monospace;
+      font-size: clamp(1.5rem, 6vw, 2.2rem);
+      font-weight: 800;
+      color: #7dd3fc;
+      letter-spacing: 0.5px;
+    }
+
+    /* شاشة التحقق الدوري */
+    .lock-screen {
+      position: fixed;
+      inset: 0;
+      background: rgba(9, 14, 26, 0.96);
+      backdrop-filter: blur(8px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 10000;
+      padding: 20px;
+    }
+    .lock-screen.active { display: flex; }
+    .lock-box {
+      background: var(--card);
+      border: 1.5px solid rgba(56, 189, 248, 0.45);
+      border-radius: 20px;
+      padding: 28px 24px;
+      max-width: 420px;
+      width: 100%;
+      text-align: center;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.7);
+      display: grid;
+      gap: 14px;
+    }
+    .lock-box h2 { margin: 0; color: #f8fafc; font-size: 1.25rem; }
+    .lock-box p { margin: 0; color: var(--muted); font-size: 0.92rem; line-height: 1.6; }
+    .lock-input {
+      width: 100%;
+      direction: ltr;
+      text-align: center;
+      font-family: "Consolas", "Courier New", monospace;
+      font-size: 1.1rem;
+      padding: 12px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--card-2);
+      color: var(--text);
+    }
+    .lock-error { color: #f87171; font-size: 0.85rem; min-height: 20px; }
+
+    .container { max-width: 1180px; margin: 0 auto; display: grid; gap: 16px; }
+    header {
+      display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between;
+      background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 14px 18px;
+    }
+    h1 { margin: 0; font-size: 1.25rem; }
+    .date-banner { color: #7dd3fc; font-weight: 700; font-size: 0.95rem; margin-top: 4px; }
+    .note { color: var(--muted); font-size: 0.82rem; line-height: 1.5; }
+    .toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    input, button {
+      background: var(--card-2); color: var(--text); border: 1px solid var(--border);
+      border-radius: 9px; padding: 8px 10px; font-size: 0.9rem;
+    }
+    button { cursor: pointer; font-weight: 600; }
+    button.primary { background: var(--accent); color: #052e16; border: none; }
+    button.tab-btn { background: var(--card-2); color: var(--text); border: 1px solid var(--border); }
+    button.tab-btn.active { background: #38bdf8; color: #082f49; border-color: #38bdf8; }
+    button.edit-btn { background: rgba(56,189,248,0.16); color: #7dd3fc; border-color: rgba(56,189,248,0.4); padding: 4px 8px; font-size: 0.78rem; }
+    button.danger { background: rgba(239,68,68,0.16); color: #fca5a5; border-color: rgba(239,68,68,0.4); padding: 4px 8px; font-size: 0.78rem; }
+    .tabs { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; }
+    .tabs-left { display: flex; flex-wrap: wrap; gap: 8px; }
+    .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; }
+    .kpi { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 13px; }
+    .kpi .label { color: var(--muted); font-size: 0.82rem; }
+    .kpi .val { font-size: 1.25rem; font-weight: 700; margin-top: 6px; }
+    .good { color: var(--accent); }
+    .bad { color: #f87171; }
+    .buckets { display: grid; grid-template-columns: repeat(auto-fit, minmax(265px, 1fr)); gap: 14px; }
+    .bucket {
+      background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 14px;
+      display: grid; gap: 10px; align-content: start;
+    }
+    .bucket-head {
+      display: flex; justify-content: space-between; align-items: center;
+      border-bottom: 1px solid var(--border); padding-bottom: 8px;
+    }
+    .bucket-head h2 { margin: 0; font-size: 1rem; }
+    .badge { padding: 3px 9px; border-radius: 999px; font-size: 0.82rem; font-weight: 700; }
+    .b-sale { background: rgba(34,197,94,0.18); color: #86efac; }
+    .b-buy  { background: rgba(56,189,248,0.18); color: #7dd3fc; }
+    .b-exp  { background: rgba(245,158,11,0.18); color: #fcd34d; }
+    .b-sal  { background: rgba(192,132,252,0.18); color: #e9d5ff; }
+    .add-row { display: grid; grid-template-columns: 1.3fr 0.85fr auto; gap: 6px; }
+    .items-list { display: grid; gap: 6px; max-height: 260px; overflow-y: auto; }
+    .item-row {
+      display: flex; justify-content: space-between; align-items: center; gap: 8px;
+      background: var(--card-2); border: 1px solid var(--border); border-radius: 9px; padding: 7px 9px; font-size: 0.88rem;
+    }
+    .item-meta { display: flex; flex-direction: column; min-width: 0; }
+    .item-meta span:first-child { word-break: break-word; }
+    .item-time { color: var(--muted); font-size: 0.74rem; }
+    .item-actions { display: flex; align-items: center; gap: 5px; flex-shrink: 0; }
+    .panel {
+      background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 15px;
+      display: grid; gap: 10px;
+    }
+    .panel h2 { margin: 0; font-size: 1.02rem; }
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 12px; }
+    .summary-box {
+      background: var(--card-2); border: 1px solid var(--border); border-radius: 12px; padding: 12px;
+      display: grid; gap: 6px; font-size: 0.92rem;
+    }
+    .summary-row { display: flex; justify-content: space-between; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
+    th, td { border-bottom: 1px solid var(--border); padding: 8px 6px; text-align: right; white-space: nowrap; }
+    th { color: var(--muted); font-weight: 600; }
+    tr.clickable:hover { background: rgba(255,255,255,0.05); cursor: pointer; }
+    .table-wrap { overflow-x: auto; }
+  </style>
+</head>
+<body>
+  <!-- شاشة الدخول لمدة 2 ثانية -->
+  <div class="splash-screen" id="splashScreen" onclick="hideSplash()">
+    <div class="splash-box"><div class="splash-handle">@__mtr_7 insta</div></div>
+  </div>
+
+  <!-- شاشة التحقق الدوري -->
+  <div class="lock-screen" id="lockScreen">
+    <div class="lock-box">
+      <h2>تأكيد المتابعة</h2>
+      <p>يرجى إدخال رمز المتابعة للمواصلة.</p>
+      <input type="password" id="unlockPassword" class="lock-input" placeholder="الرمز" autocomplete="off" />
+      <button type="button" class="primary" onclick="attemptUnlock()" style="padding: 11px; font-size: 1rem;">متابعة</button>
+      <div class="lock-error" id="lockError"></div>
+    </div>
+  </div>    <div class="container">
+      <header>
+        <div>
+          <h1>🛒 حسابات السوبر ماركت اليومية</h1>
+          <div class="date-banner" id="currentDateLabel"></div>
+          <div class="note">حفظ تلقائي • إضافة وتعديل كل البنود • عرض اليوم / الأسبوع / الشهر</div>
+        </div>
+        <div class="toolbar">
+          <label class="note">اختر التاريخ: <input type="date" id="selectedDate" /></label>
+          <button onclick="goToday()">النهاردة</button>
+          <button onclick="exportCSV()">تصدير CSV</button>
+          <button onclick="exportJSON()">نسخة احتياطية</button>
+          <button onclick="document.getElementById('importFile').click()">استيراد</button>
+          <input type="file" id="importFile" accept=".json" style="display:none" onchange="importJSON(event)" />
+        </div>
+      </header>
+
+      <section class="panel">
+        <div class="tabs">
+          <div class="tabs-left">
+            <button class="tab-btn active" id="tab_day" onclick="setView('day')">📅 عرض اليوم</button>
+            <button class="tab-btn" id="tab_week" onclick="setView('week')">📆 عرض الأسبوع (آخر 7 أيام)</button>
+            <button class="tab-btn" id="tab_month" onclick="setView('month')">🗓️ عرض الشهر الحالي</button>
+          </div>
+          <div class="note" id="periodInfo"></div>
+        </div>
+      </section>
+
+      <section class="kpis">
+        <div class="kpi"><div class="label" id="lblSales">مبيعات اليوم</div><div class="val" id="kpiSales">0.00</div></div>
+        <div class="kpi"><div class="label" id="lblPurchases">مشتريات اليوم</div><div class="val" id="kpiPurchases">0.00</div></div>
+        <div class="kpi"><div class="label" id="lblExpenses">مصروفات اليوم</div><div class="val" id="kpiExpenses">0.00</div></div>
+        <div class="kpi"><div class="label" id="lblSalaries">مرتبات اليوم</div><div class="val" id="kpiSalaries">0.00</div></div>
+        <div class="kpi"><div class="label" id="lblNet">صافي الربح</div><div class="val" id="kpiNet">0.00</div></div>
+        <div class="kpi"><div class="label">نسبة الربح</div><div class="val" id="kpiMargin">0.0%</div></div>
+      </section>
+
+      <section class="buckets">
+        <div class="bucket">
+          <div class="bucket-head"><h2>📦 مشتريات (بضاعة)</h2><span class="badge b-buy" id="totPurchase">0.00</span></div>
+          <form class="add-row" onsubmit="addItem(event, 'purchase')">
+            <input type="text" id="desc_purchase" placeholder="مثال: ألبان، زيت، سكر" required />
+            <input type="number" id="amt_purchase" step="0.01" min="0.01" placeholder="المبلغ" required />
+            <button type="submit" class="primary">+</button>
+          </form>
+          <div class="items-list" id="list_purchase"></div>
+        </div>
+
+        <div class="bucket">
+          <div class="bucket-head"><h2>💵 مبيعات اليوم</h2><span class="badge b-sale" id="totSale">0.00</span></div>
+          <form class="add-row" onsubmit="addItem(event, 'sale')">
+            <input type="text" id="desc_sale" placeholder="مثال: وردية صباح، كاشير 2" required />
+            <input type="number" id="amt_sale" step="0.01" min="0.01" placeholder="المبلغ" required />
+            <button type="submit" class="primary">+</button>
+          </form>
+          <div class="items-list" id="list_sale"></div>
+        </div>
+
+        <div class="bucket">
+          <div class="bucket-head"><h2>⚡ مصروفات تشغيلية</h2><span class="badge b-exp" id="totExpense">0.00</span></div>
+          <form class="add-row" onsubmit="addItem(event, 'expense')">
+            <input type="text" id="desc_expense" placeholder="مثال: كهرباء، أكياس، صيانة" required />
+            <input type="number" id="amt_expense" step="0.01" min="0.01" placeholder="المبلغ" required />
+            <button type="submit" class="primary">+</button>
+          </form>
+          <div class="items-list" id="list_expense"></div>
+        </div>
+
+        <div class="bucket">
+          <div class="bucket-head"><h2>👥 مرتبات / خصومات</h2><span class="badge b-sal" id="totSalary">0.00</span></div>
+          <form class="add-row" onsubmit="addItem(event, 'salary')">
+            <input type="text" id="desc_salary" placeholder="مثال: أحمد (بعد خصم)" required />
+            <input type="number" id="amt_salary" step="0.01" placeholder="المبلغ (أو بالسالب)" required />
+            <button type="submit" class="primary">+</button>
+          </form>
+          <div class="items-list" id="list_salary"></div>
+        </div>
+      </section>    <section class="grid-2">
+      <div class="panel">
+        <h2>🗓️ توزيع المرتبات الشهرية على اليوم</h2>
+        <div class="add-row" style="grid-template-columns: 1fr 1fr;">
+          <input type="number" id="monthlyStaffTotal" step="0.01" min="0" placeholder="إجمالي مرتبات الشهر" oninput="saveStaffSettings()" />
+          <input type="number" id="daysInMonth" step="1" min="1" max="31" value="30" placeholder="أيام الشهر" oninput="saveStaffSettings()" />
+        </div>
+        <div class="note">نصيب اليوم = المرتبات الشهرية ÷ أيام الشهر، ويُضاف فوق أي مرتب أو خصم تضيفه في خانة المرتبات (تقدر تكتب رقم بالسالب للخصم).</div>
+      </div>
+
+      <div class="panel">
+        <h2 id="summaryTitle">🧮 ملخص اليوم</h2>
+        <div class="summary-box">
+          <div class="summary-row"><span>إجمالي المبيعات:</span><strong id="sumSales">0.00</strong></div>
+          <div class="summary-row"><span>إجمالي المشتريات:</span><strong id="sumPurchases">0.00</strong></div>
+          <div class="summary-row"><span>المصروفات التشغيلية:</span><strong id="sumExpenses">0.00</strong></div>
+          <div class="summary-row"><span>المرتبات (مباشر + حصة الأيام):</span><strong id="sumSalaries">0.00</strong></div>
+          <div class="summary-row"><span>إجمالي الخارج:</span><strong id="sumOut">0.00</strong></div>
+          <div class="summary-row"><span>الصافي / النسبة:</span><strong id="sumNetMargin">0.00 (0.0%)</strong></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="panel">
+      <h2>📅 سجل الأيام (اضغط على أي يوم لفتحه وتعديل حساباته)</h2>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>اليوم والتاريخ</th><th>المبيعات</th><th>المشتريات</th><th>المصروفات</th><th>المرتبات</th><th>الصافي</th><th>النسبة</th></tr></thead>
+          <tbody id="historyBody"></tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    const _0xCycleKey = "sm_sys_cycle_v1";
+    const _0xCycleDays = 30;
+    const _0xDayMs = 86400000;
+    const _0xExpectedHash = "891cdcd6";
+
+    function _0xDigest(str) {
+      let h = 0x811c9dc5;
+      for (let i = 0; i < str.length; i++) {
+        h ^= str.charCodeAt(i);
+        h = Math.imul(h, 0x01000193);
+      }
+      return (h >>> 0).toString(16).padStart(8, "0");
+    }
+
+    function _0xReadCycle() {
+      const now = Date.now();
+      try {
+        const raw = localStorage.getItem(_0xCycleKey);
+        if (raw) {
+          const obj = JSON.parse(raw);
+          if (obj && typeof obj.start === "number") return obj;
+        }
+      } catch (_) {}
+      const fresh = { start: now };
+      try { localStorage.setItem(_0xCycleKey, JSON.stringify(fresh)); } catch (_) {}
+      return fresh;
+    }
+
+    function checkLicenseLock() {
+      const cycle = _0xReadCycle();
+      const lockEl = document.getElementById("lockScreen");
+      const elapsedDays = (Date.now() - cycle.start) / _0xDayMs;
+      if (elapsedDays >= _0xCycleDays) lockEl.classList.add("active");
+      else lockEl.classList.remove("active");
+    }
+
+    function attemptUnlock() {
+      const input = document.getElementById("unlockPassword");
+      const err = document.getElementById("lockError");
+      if (!input) return;
+      const val = input.value.trim();
+      if (_0xDigest(val) === _0xExpectedHash) {
+        try { localStorage.setItem(_0xCycleKey, JSON.stringify({ start: Date.now() })); } catch (_) {}
+        err.textContent = "";
+        input.value = "";
+        checkLicenseLock();
+      } else err.textContent = "الرمز غير صحيح.";
+    }
+
+    document.getElementById("unlockPassword").addEventListener("keydown", (e) => {
+      if (e.key === "Enter") attemptUnlock();
+    });
+
+    function hideSplash() {
+      const el = document.getElementById("splashScreen");
+      if (!el || el.classList.contains("hide")) return;
+      el.classList.add("hide");
+      setTimeout(() => { el.style.display = "none"; }, 400);
+    }
+    setTimeout(hideSplash, 2000);
+
+    const STORAGE_KEY = "supermarket_buckets_v3";
+    const state = loadState();
+    let currentView = "day";
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY) || localStorage.getItem("supermarket_buckets_v2") || localStorage.getItem("supermarket_buckets_v1");
+        if (raw) return JSON.parse(raw);
+      } catch (_) {}
+      return { monthlyStaffTotal: 0, daysInMonth: 30, days: {} };
+    }
+
+    function saveState() { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }
+
+    function todayStr() {
+      const d = new Date();
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+    }
+
+    function formatArabicDate(dateStr) {
+      const [y, m, d] = dateStr.split("-").map(Number);
+      return new Date(y, m - 1, d).toLocaleDateString("ar-EG", { weekday: "long", year: "numeric", month: "long", day: "numeric" });
+    }
+
+    const dateInput = document.getElementById("selectedDate");
+    dateInput.value = todayStr();
+    dateInput.addEventListener("change", render);
+    document.getElementById("monthlyStaffTotal").value = state.monthlyStaffTotal || "";
+    document.getElementById("daysInMonth").value = state.daysInMonth || 30;    function goToday() { dateInput.value = todayStr(); render(); }
+
+    function setView(view) {
+      currentView = view;
+      document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+      document.getElementById(`tab_${view}`).classList.add("active");
+      render();
+    }
+
+    function ensureDay(date) {
+      if (!state.days[date]) state.days[date] = { purchase: [], sale: [], expense: [], salary: [] };
+      return state.days[date];
+    }
+
+    function saveStaffSettings() {
+      state.monthlyStaffTotal = parseFloat(document.getElementById("monthlyStaffTotal").value) || 0;
+      state.daysInMonth = Math.max(1, parseInt(document.getElementById("daysInMonth").value, 10) || 30);
+      saveState();
+      render();
+    }
+
+    function addItem(e, bucket) {
+      e.preventDefault();
+      const date = dateInput.value || todayStr();
+      const descEl = document.getElementById(`desc_${bucket}`);
+      const amtEl = document.getElementById(`amt_${bucket}`);
+      const desc = descEl.value.trim();
+      const amount = parseFloat(amtEl.value);
+      if (!desc || !Number.isFinite(amount)) return;
+      if (bucket !== "salary" && amount <= 0) return;
+      const day = ensureDay(date);
+      const time = new Date().toLocaleTimeString("ar-EG", { hour: "2-digit", minute: "2-digit" });
+      day[bucket].push({ id: Date.now() + Math.random(), desc, amount, time });
+      saveState();
+      descEl.value = "";
+      amtEl.value = "";
+      descEl.focus();
+      render();
+    }
+
+    function editItem(bucket, id) {
+      const date = dateInput.value || todayStr();
+      const day = ensureDay(date);
+      const item = day[bucket].find(x => x.id === id);
+      if (!item) return;
+      const newDesc = prompt("تعديل البيان:", item.desc);
+      if (newDesc === null) return;
+      const trimmedDesc = newDesc.trim();
+      if (!trimmedDesc) return;
+      const newAmtStr = prompt("تعديل المبلغ:", String(item.amount));
+      if (newAmtStr === null) return;
+      const newAmt = parseFloat(newAmtStr);
+      if (!Number.isFinite(newAmt) || (bucket !== "salary" && newAmt <= 0)) return;
+      item.desc = trimmedDesc;
+      item.amount = newAmt;
+      saveState();
+      render();
+    }
+
+    function removeItem(bucket, id) {
+      const date = dateInput.value || todayStr();
+      const day = ensureDay(date);
+      day[bucket] = day[bucket].filter(x => x.id !== id);
+      saveState();
+      render();
+    }
+
+    function fmt(n) { return n.toLocaleString("ar-EG", { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+
+    function escapeHtml(s) {
+      return String(s).replace(/[&<>"']/g, c => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[c]));
+    }
+
+    function calcDay(day) {
+      const sales = (day.sale || []).reduce((a, b) => a + b.amount, 0);
+      const purchases = (day.purchase || []).reduce((a, b) => a + b.amount, 0);
+      const expenses = (day.expense || []).reduce((a, b) => a + b.amount, 0);
+      const directSal = (day.salary || []).reduce((a, b) => a + b.amount, 0);
+      const allocatedSal = (state.monthlyStaffTotal || 0) / (state.daysInMonth || 30);
+      const totalSal = directSal + allocatedSal;
+      const totalOut = purchases + expenses + totalSal;
+      const net = sales - totalOut;
+      const margin = sales > 0 ? (net / sales) * 100 : 0;
+      return { sales, purchases, expenses, directSal, allocatedSal, totalSal, totalOut, net, margin };
+    }
+
+    function getDatesInPeriod(anchorDate) {
+      const [y, m, d] = anchorDate.split("-").map(Number);
+      if (currentView === "day") return { dates: [anchorDate], label: `عرض اليوم: ${formatArabicDate(anchorDate)}`, short: "اليوم" };
+      if (currentView === "week") {
+        const list = [];
+        for (let i = 6; i >= 0; i--) {
+          const dt = new Date(y, m - 1, d - i);
+          list.push(`${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, "0")}-${String(dt.getDate()).padStart(2, "0")}`);
+        }
+        return { dates: list, label: `الأسبوع: من ${formatArabicDate(list[0])} إلى ${formatArabicDate(list[6])}`, short: "الأسبوع" };
+      }
+      const prefix = `${y}-${String(m).padStart(2, "0")}`;
+      const recorded = Object.keys(state.days).filter(k => k.startsWith(prefix)).sort();
+      const monthName = new Date(y, m - 1, 1).toLocaleDateString("ar-EG", { month: "long", year: "numeric" });
+      return { dates: recorded.length ? recorded : [anchorDate], label: `الشهر: ${monthName} (${recorded.length || 1} يوم مسجل)`, short: "الشهر" };
+    }
+
+    function renderBucket(day, bucket, badgeId, listId) {
+      const arr = day[bucket] || [];
+      document.getElementById(badgeId).textContent = fmt(arr.reduce((a, b) => a + b.amount, 0));
+      const box = document.getElementById(listId);
+      box.innerHTML = arr.length ? "" : `<div class="note">لا توجد بنود بعد.</div>`;
+      for (const item of arr) {
+        const div = document.createElement("div");
+        div.className = "item-row";
+        div.innerHTML = `<div class="item-meta"><span>${escapeHtml(item.desc)}</span><span class="item-time">${item.time || ""}</span></div><div class="item-actions"><strong>${fmt(item.amount)}</strong><button class="edit-btn" onclick="editItem('${bucket}', ${item.id})">تعديل</button><button class="danger" onclick="removeItem('${bucket}', ${item.id})">✕</button></div>`;
+        box.appendChild(div);
+      }
+    }
+
+    function renderHistory() {
+      const tbody = document.getElementById("historyBody");
+      const dates = Object.keys(state.days).sort().reverse();
+      if (!dates.length) { tbody.innerHTML = `<tr><td colspan="7" class="note">لا توجد أيام مسجلة بعد.</td></tr>`; return; }
+      tbody.innerHTML = "";
+      for (const d of dates) {
+        const c = calcDay(state.days[d]);
+        const tr = document.createElement("tr");
+        tr.className = "clickable";
+        tr.onclick = () => { dateInput.value = d; setView("day"); window.scrollTo({ top: 0, behavior: "smooth" }); };
+        tr.innerHTML = `<td><strong>${formatArabicDate(d)}</strong></td><td>${fmt(c.sales)}</td><td>${fmt(c.purchases)}</td><td>${fmt(c.expenses)}</td><td>${fmt(c.totalSal)}</td><td class="${c.net >= 0 ? "good" : "bad"}">${fmt(c.net)}</td><td>${c.margin.toFixed(1)}%</td>`;
+        tbody.appendChild(tr);
+      }
+    }
+
+    function render() {
+      const date = dateInput.value || todayStr();
+      const day = ensureDay(date);
+      document.getElementById("currentDateLabel").textContent = formatArabicDate(date);
+      renderBucket(day, "sale", "totSale", "list_sale");
+      renderBucket(day, "purchase", "totPurchase", "list_purchase");
+      renderBucket(day, "expense", "totExpense", "list_expense");
+      renderBucket(day, "salary", "totSalary", "list_salary");
+
+      const period = getDatesInPeriod(date);
+      document.getElementById("periodInfo").textContent = period.label;
+      document.getElementById("lblSales").textContent = `مبيعات ${period.short}`;
+      document.getElementById("lblPurchases").textContent = `مشتريات ${period.short}`;
+      document.getElementById("lblExpenses").textContent = `مصروفات ${period.short}`;
+      document.getElementById("lblSalaries").textContent = `مرتبات ${period.short}`;
+      document.getElementById("lblNet").textContent = `صافي ربح ${period.short}`;
+      document.getElementById("summaryTitle").textContent = `🧮 ملخص ${period.short}`;      let sales = 0, purchases = 0, expenses = 0, totalSal = 0;
+      for (const ds of period.dates) {
+        const dObj = state.days[ds];
+        if (dObj) {
+          const c = calcDay(dObj);
+          sales += c.sales; purchases += c.purchases; expenses += c.expenses; totalSal += c.totalSal;
+        }
+      }
+      const totalOut = purchases + expenses + totalSal;
+      const net = sales - totalOut;
+      const margin = sales > 0 ? (net / sales) * 100 : 0;
+      document.getElementById("kpiSales").textContent = fmt(sales);
+      document.getElementById("kpiPurchases").textContent = fmt(purchases);
+      document.getElementById("kpiExpenses").textContent = fmt(expenses);
+      document.getElementById("kpiSalaries").textContent = fmt(totalSal);
+      const kpiNet = document.getElementById("kpiNet");
+      kpiNet.textContent = fmt(net);
+      kpiNet.className = "val " + (net >= 0 ? "good" : "bad");
+      const kpiMargin = document.getElementById("kpiMargin");
+      kpiMargin.textContent = margin.toFixed(1) + "%";
+      kpiMargin.className = "val " + (margin >= 14 && margin <= 16 ? "good" : (margin >= 0 ? "" : "bad"));
+      document.getElementById("sumSales").textContent = fmt(sales);
+      document.getElementById("sumPurchases").textContent = fmt(purchases);
+      document.getElementById("sumExpenses").textContent = fmt(expenses);
+      document.getElementById("sumSalaries").textContent = fmt(totalSal);
+      document.getElementById("sumOut").textContent = fmt(totalOut);
+      document.getElementById("sumNetMargin").textContent = `${fmt(net)} (${margin.toFixed(1)}%)`;
+      renderHistory();
+    }
+
+    function exportJSON() {
+      const blob = new Blob([JSON.stringify(state, null, 2)], { type: "application/json" });
+      downloadBlob(blob, "supermarket-accounting-backup.json");
+    }
+
+    function importJSON(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const parsed = JSON.parse(reader.result);
+          if (parsed && typeof parsed === "object" && parsed.days) {
+            state.monthlyStaffTotal = parsed.monthlyStaffTotal || 0;
+            state.daysInMonth = parsed.daysInMonth || 30;
+            state.days = parsed.days;
+            saveState();
+            document.getElementById("monthlyStaffTotal").value = state.monthlyStaffTotal || "";
+            document.getElementById("daysInMonth").value = state.daysInMonth || 30;
+            render();
+          }
+        } catch (_) {}
+      };
+      reader.readAsText(file);
+      e.target.value = "";
+    }
+
+    function exportCSV() {
+      const rows = [["التاريخ", "اليوم", "القسم", "البيان", "المبلغ", "الوقت"]];
+      for (const [date, day] of Object.entries(state.days)) {
+        const dayLabel = `"${formatArabicDate(date)}"`;
+        for (const bucket of ["sale", "purchase", "expense", "salary"]) {
+          for (const item of (day[bucket] || [])) rows.push([date, dayLabel, bucket, `"${(item.desc || "").replace(/"/g, '""')}"`, item.amount, item.time || ""]);
+        }
+      }
+      const csv = "\uFEFF" + rows.map(r => r.join(",")).join("\n");
+      downloadBlob(new Blob([csv], { type: "text/csv;charset=utf-8;" }), "supermarket-accounting.csv");
+    }
+
+    function downloadBlob(blob, filename) {
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = filename;
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    checkLicenseLock();
+    render();
+  </script>
+</body>
+</html>
